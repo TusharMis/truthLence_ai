@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TruthLens AI — Autonomous Multi-Agent Fact-Checking System</title>
+  <meta name="description" content="Autonomous multi-agent cognitive architecture for verifiable truth and deep forensic fact-checking.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔍</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header / Top Navigation -->
+  <header class="header">
+    <div class="header-container">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            <polyline points="11 8 11 12 14 14"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">TruthLens AI</span>
+          <span class="brand-tagline">Autonomous Multi-Agent Fact-Checking</span>
+        </div>
+      </div>
+      
+      <div class="header-actions">
+        <div id="backend-status-badge" class="status-badge connecting">
+          <span class="status-dot"></span>
+          <span id="backend-status-text">Connecting to Render...</span>
+        </div>
+        <button id="open-settings-btn" class="icon-button" title="Configure Backend API URL">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Settings Modal (Backend URL configuration) -->
+  <div id="settings-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Backend API Connection</h3>
+        <button id="close-settings-btn" class="close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label for="api-url-input" class="form-label">Render Backend API URL</label>
+        <p class="modal-hint">Enter your deployed Render backend web service URL (e.g. <code>https://truthlens-backend.onrender.com</code>) or leave as default.</p>
+        <input type="text" id="api-url-input" class="text-input" placeholder="https://your-app.onrender.com">
+        <div id="modal-test-result" class="test-result hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="test-connection-btn" class="secondary-btn">Test Connection</button>
+        <button id="save-settings-btn" class="primary-btn">Save & Reconnect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <main class="main-container">
+    <!-- Hero Header -->
+    <section class="hero-section">
+      <h1 class="hero-title">Cognitive Architecture for Verifiable Truth</h1>
+      <p class="hero-subtitle">
+        Deconstructs complex assertions into atomic propositions, crawls live web sources, 
+        evaluates conflicting evidence, and generates transparent forensic dossiers.
+      </p>
+    </section>
+
+    <!-- Query Investigation Card -->
+    <section class="investigation-card">
+      <!-- Input Mode Tabs -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="TEXT">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          Direct Claim
+        </button>
+        <button class="mode-tab" data-mode="URL">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+          Article URL
+        </button>
+        <button class="mode-tab" data-mode="IMAGE">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+          Screenshot / Image
+        </button>
+      </div>
+
+      <!-- Mode 1: Direct Text Claim -->
+      <div id="panel-TEXT" class="tab-panel active">
+        <div class="input-wrapper">
+          <textarea id="claim-text-input" class="query-textarea" rows="3" placeholder="Enter a factual claim, breaking news statement, or scientific assertion to verify..."></textarea>
+        </div>
+      </div>
+
+      <!-- Mode 2: Article URL -->
+      <div id="panel-URL" class="tab-panel">
+        <div class="url-input-group">
+          <input type="url" id="article-url-input" class="text-input" placeholder="https://example.com/news/article...">
+          <button id="extract-url-btn" class="action-btn">
+            <span>Extract Claim</span>
+          </button>
+        </div>
+        <p class="tab-panel-note">TruthLens scraper fetches the article body and extracts the primary verifiable claim.</p>
+      </div>
+
+      <!-- Mode 3: Image / Screenshot -->
+      <div id="panel-IMAGE" class="tab-panel">
+        <div class="file-dropzone" id="file-dropzone">
+          <input type="file" id="image-file-input" accept="image/*" class="file-input">
+          <div class="dropzone-content">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            <p id="dropzone-label">Click or drag & drop a screenshot, tweet, or document image</p>
+            <span class="file-types">PNG, JPG, WEBP up to 10MB</span>
+          </div>
+        </div>
+        <button id="extract-image-btn" class="action-btn hidden" style="margin-top: 0.75rem;">
+          <span>Extract Claim via Gemini Vision</span>
+        </button>
+      </div>
+
+      <!-- Quick Sample Claims -->
+      <div class="sample-pills">
+        <span class="sample-label">Examples:</span>
+        <button class="pill-btn" data-query="Carrots dramatically improve human night vision due to secret wartime radar propaganda.">Carrots & Night Vision</button>
+        <button class="pill-btn" data-query="The Great Wall of China is clearly visible from the Moon with the naked human eye.">Great Wall from Moon</button>
+        <button class="pill-btn" data-query="Archaeologists found 3,000-year-old edible honey preserved in ancient Egyptian tombs.">3,000-Yr Egyptian Honey</button>
+      </div>
+
+      <!-- Primary Action Button -->
+      <div class="action-row">
+        <button id="investigate-btn" class="primary-submit-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>Initiate Deep Investigation</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Real-Time Agent Activity Matrix -->
+    <section id="agents-section" class="agents-section hidden">
+      <div class="section-title-row">
+        <h3 class="section-heading">Multi-Agent Cognitive Pipeline</h3>
+        <span id="pipeline-status" class="pipeline-status">Agents Initializing...</span>
+      </div>
+      <div class="agents-grid">
+        <div class="agent-card" id="agent-research">
+          <div class="agent-header">
+            <span class="agent-role">Research Agent</span>
+            <span class="agent-state-pill pending">Pending</span>
+          </div>
+          <p class="agent-desc">Deconstructs statement into verifiable atomic sub-claims & plans search.</p>
+        </div>
+        <div class="agent-card" id="agent-evidence">
+          <div class="agent-header">
+            <span class="agent-role">Evidence Agent</span>
+            <span class="agent-state-pill pending">Pending</span>
+          </div>
+          <p class="agent-desc">Harvests live web intelligence and evaluates domain authority.</p>
+        </div>
+        <div class="agent-card" id="agent-verification">
+          <div class="agent-header">
+            <span class="agent-role">Verification Agent</span>
+            <span class="agent-state-pill pending">Pending</span>
+          </div>
+          <p class="agent-desc">Performs forensic cross-examination and calculates 4-factor confidence.</p>
+        </div>
+        <div class="agent-card" id="agent-report">
+          <div class="agent-header">
+            <span class="agent-role">Report Agent</span>
+            <span class="agent-state-pill pending">Pending</span>
+          </div>
+          <p class="agent-desc">Synthesizes final verdict, executive summary, and verified citations.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error Banner -->
+    <div id="error-banner" class="error-banner hidden">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+      <div id="error-message"></div>
+    </div>
+
+    <!-- Final Fact-Checking Dossier Output -->
+    <section id="dossier-section" class="dossier-section hidden">
+      <!-- Dossier Header & Verdict Card -->
+      <div class="verdict-banner" id="verdict-banner">
+        <div class="verdict-top-meta">
+          <span class="dossier-label">Official Investigation Dossier</span>
+          <span class="timestamp" id="dossier-timestamp"></span>
+        </div>
+        <div class="verdict-main-row">
+          <div class="verdict-badge-wrapper">
+            <span class="verdict-badge" id="verdict-badge">VERDICT</span>
+          </div>
+          <div class="verdict-confidence-wrapper">
+            <div class="confidence-circle" id="confidence-circle">
+              <span class="confidence-val" id="confidence-val">--%</span>
+              <span class="confidence-label">Calibrated Confidence</span>
+            </div>
+          </div>
+        </div>
+        <div class="investigated-claim-box">
+          <span class="claim-label">Investigated Claim:</span>
+          <p class="claim-text" id="dossier-claim-text"></p>
+        </div>
+      </div>
+
+      <!-- Executive Summary -->
+      <div class="dossier-card">
+        <h4 class="card-title">Executive Summary</h4>
+        <p class="executive-summary-text" id="executive-summary-text"></p>
+      </div>
+
+      <!-- 4-Factor Mathematical Confidence Audit -->
+      <div class="dossier-card">
+        <h4 class="card-title">4-Factor Mathematical Confidence Audit</h4>
+        <p class="audit-intro">Transparent calibration replaces arbitrary percentages:</p>
+        <div class="formula-box">
+          <code>Score = 0.35 × Reliability + 0.25 × Relevance + 0.25 × Agreement + 0.15 × Quantity</code>
+        </div>
+        <div class="factor-grid">
+          <div class="factor-item">
+            <div class="factor-header">
+              <span>Source Reliability (35%)</span>
+              <span id="score-reliability">--%</span>
+            </div>
+            <div class="progress-track"><div id="bar-reliability" class="progress-bar"></div></div>
+          </div>
+          <div class="factor-item">
+            <div class="factor-header">
+              <span>Source Relevance (25%)</span>
+              <span id="score-relevance">--%</span>
+            </div>
+            <div class="progress-track"><div id="bar-relevance" class="progress-bar"></div></div>
+          </div>
+          <div class="factor-item">
+            <div class="factor-header">
+              <span>Consensus Agreement (25%)</span>
+              <span id="score-agreement">--%</span>
+            </div>
+            <div class="progress-track"><div id="bar-agreement" class="progress-bar"></div></div>
+          </div>
+          <div class="factor-item">
+            <div class="factor-header">
+              <span>Evidence Quantity (15%)</span>
+              <span id="score-quantity">--%</span>
+            </div>
+            <div class="progress-track"><div id="bar-quantity" class="progress-bar"></div></div>
+          </div>
+        </div>
+        <div id="confidence-explanation" class="score-explanation"></div>
+      </div>
+
+      <!-- Deconstructed Propositions -->
+      <div class="dossier-card">
+        <h4 class="card-title">Deconstructed Propositions & Forensic Cross-Examination</h4>
+        <div id="subclaims-container" class="subclaims-list"></div>
+      </div>
+
+      <!-- Segregated Evidence (Supporting vs Opposing) -->
+      <div class="dossier-card">
+        <h4 class="card-title">Live Web Evidence Sources</h4>
+        <div class="evidence-columns">
+          <div class="evidence-col">
+            <h5 class="col-title supporting">
+              <span class="indicator supporting"></span>
+              Supporting Evidence
+            </h5>
+            <div id="supporting-evidence-list" class="evidence-cards-list"></div>
+          </div>
+          <div class="evidence-col">
+            <h5 class="col-title opposing">
+              <span class="indicator opposing"></span>
+              Opposing / Debunking Evidence
+            </h5>
+            <div id="opposing-evidence-list" class="evidence-cards-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Source Citations List -->
+      <div class="dossier-card">
+        <h4 class="card-title">Verified Citations & References</h4>
+        <ul id="citations-list" class="citations-list"></ul>
+      </div>
+
+      <!-- Export Dossier Actions -->
+      <div class="export-row">
+        <button id="download-md-btn" class="secondary-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          Download Report (.md)
+        </button>
+        <button id="download-json-btn" class="secondary-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          Download Data (.json)
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>TruthLens AI &mdash; Enterprise Autonomous Fact-Checking &bull; Render API + Vercel Edge Client</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

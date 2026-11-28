@@ -20,6 +20,11 @@ pillow>=10.0.0
 # Secure Environment Configuration
 python-dotenv>=1.0.1
 
+# REST API Framework & Production ASGI Server (Render / Cloud deployment)
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
 # Data Models & Schema Validation
 pydantic>=2.7.0
 

@@ -1,127 +1,101 @@
 # 🚀 TruthLens AI — Deployment Guide
 
-This guide details the fastest and most reliable ways to deploy **TruthLens AI** into production.
+This guide details how to deploy **TruthLens AI** into production, featuring the **Render (Backend) + Vercel (Frontend)** decoupled architecture, as well as single-host options (Streamlit Cloud, Docker, VPS).
 
 ---
 
-## 🌟 Option 1: Streamlit Community Cloud (Recommended & 100% Free)
+## ⚡ Architecture: Render (Backend REST API) + Vercel (Frontend)
 
-Since TruthLens AI is built with Streamlit and your code is already on GitHub at `https://github.com/TusharMis/truthLence_ai`, **Streamlit Community Cloud** is the simplest and best deployment option.
+TruthLens AI is decoupled into a high-performance **FastAPI Backend** and a modern **Web Client**:
+- **Backend on Render:** Hosts the 4 cognitive agents, search tools, and Gemini LLM via FastAPI (`api.py`).
+- **Frontend on Vercel:** Hosts the sleek Linear/Perplexity dark-mode client (`web/`) on Vercel's global Edge CDN.
 
-### Steps:
-1. **Sign in to Streamlit Community Cloud:**
-   - Visit [share.streamlit.io](https://share.streamlit.io/) and click **"Continue with GitHub"**.
-
-2. **Deploy New App:**
-   - Click the **"New app"** button.
-   - Fill in the repository details:
-     - **Repository:** `TusharMis/truthLence_ai`
-     - **Branch:** `main`
-     - **Main file path:** `run.py` (or `app.py`)
-     - **App URL:** Choose a custom subdomain (e.g., `truthlens-ai.streamlit.app`)
-
-3. **Configure Secrets (Crucial Step):**
-   - Click **"Advanced settings..."** before deploying (or go to app **Settings > Secrets**).
-   - Enter your API keys in TOML format:
-     ```toml
-     GEMINI_API_KEY = "your_actual_gemini_api_key_here"
-     TAVILY_API_KEY = "your_actual_tavily_api_key_here"  # Optional: falls back to DuckDuckGo
-     ```
-   - Click **Save**.
-
-4. **Deploy:**
-   - Click **"Deploy!"**.
-   - Streamlit will install dependencies from `requirements.txt` and launch your app.
-   - Any future `git push` to `main` will automatically trigger a zero-downtime redeploy.
+```mermaid
+flowchart LR
+    User([Browser / User]) -->|HTTPS| Vercel[Vercel Edge Frontend\nweb/ via vercel.json]
+    Vercel -->|REST API & JSON /api/investigate| Render[Render Web Service\nFastAPI api:app]
+    Render --> Gemini[Google Gemini GenAI]
+    Render --> Search[Tavily / DuckDuckGo]
+```
 
 ---
 
-## 🐳 Option 2: Hugging Face Spaces (Free Cloud AI Hosting)
+### Step 1: Deploy Backend to Render
 
-Hugging Face Spaces offers free cloud hosting with GPU/CPU tiers, perfectly suited for AI agent apps.
-
-### Steps:
-1. Go to [huggingface.co/spaces](https://huggingface.co/spaces) and click **"Create new Space"**.
-2. **Space Name:** `TruthLens-AI`
-3. **Select SDK:** Choose **Streamlit** (or **Docker**).
-4. Connect or push your GitHub repository:
-   - If using Streamlit SDK: set app file to `run.py`.
-5. Under **Settings > Variables and secrets**:
-   - Add Secret: `GEMINI_API_KEY` = your Gemini API key.
-   - Add Secret: `TAVILY_API_KEY` = your Tavily API key.
-6. Hugging Face builds and deploys your app with a public `*.hf.space` link.
-
----
-
-## ⚡ Option 3: Render (Web Service via Docker or Python)
-
-Render allows easy hosting with automated GitHub builds.
-
-### Steps:
-1. Go to [dashboard.render.com](https://dashboard.render.com/) and click **"New +" > "Web Service"**.
-2. Connect your GitHub repository `TusharMis/truthLence_ai`.
-3. Choose deployment method:
-   - **Environment:** `Docker` (Render will automatically detect `Dockerfile`)
-   - OR **Environment:** `Python 3`
-     - **Build Command:** `pip install -r requirements.txt`
-     - **Start Command:** `streamlit run run.py --server.port=$PORT --server.address=0.0.0.0`
-4. Under **Environment Variables**:
-   - `GEMINI_API_KEY`: `your_key`
-   - `TAVILY_API_KEY`: `your_key`
-   - `STREAMLIT_SERVER_PORT`: `10000` (or leave default for Render to supply `$PORT`)
-5. Click **"Create Web Service"**.
+1. Sign in to **[dashboard.render.com](https://dashboard.render.com/)**.
+2. Click **"New +"** > **"Web Service"**.
+3. Connect your repository: **`TusharMis/truthLence_ai`**.
+4. Configure the Web Service:
+   - **Name:** `truthlens-backend-api` (or your choice)
+   - **Region:** Any (e.g. Oregon or Frankfurt)
+   - **Branch:** `main`
+   - **Runtime:** `Python 3`
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `uvicorn api:app --host 0.0.0.0 --port $PORT`
+   - **Plan:** `Free`
+5. Under **Environment Variables**, add:
+   - `PYTHON_VERSION`: `3.11.9`
+   - `GEMINI_API_KEY`: `your_actual_gemini_api_key_here`
+   - `TAVILY_API_KEY`: `your_actual_tavily_api_key_here` (optional, falls back to DuckDuckGo)
+   - `SEARCH_ENGINE`: `tavily`
+   - `GEMINI_MODEL`: `gemini-2.5-flash`
+6. Click **"Create Web Service"**.
+7. Wait 2–3 minutes until the build succeeds. Render will provide a public URL like:
+   `https://truthlens-backend-api.onrender.com`
+8. Verify it by visiting `https://truthlens-backend-api.onrender.com/health` (should return `{"status":"healthy"}`).
+   You can also test the interactive docs at `https://truthlens-backend-api.onrender.com/docs`.
 
 ---
 
-## 📦 Option 4: Self-Hosted Server / VPS (Docker Compose)
+### Step 2: Deploy Frontend to Vercel
 
-Deploy onto any Ubuntu, Debian, AWS EC2, GCP Compute Engine, or DigitalOcean Droplet using the pre-configured `Dockerfile` and `docker-compose.yml`.
+1. Sign in to **[vercel.com](https://vercel.com/)** with your GitHub account.
+2. Click **"Add New..."** > **"Project"**.
+3. Import your repository: **`TusharMis/truthLence_ai`**.
+4. Vercel automatically detects the repository configuration:
+   - **Framework Preset:** `Other`
+   - **Root Directory:** `./` (or `web`) — `vercel.json` automatically routes traffic to `/web`.
+   - **Build & Output Settings:** Leave default (no build command needed, static edge deployment).
+5. Click **"Deploy"**.
+6. Within seconds, Vercel will launch your site at:
+   `https://truth-lence-ai.vercel.app` (or custom name).
 
-### Steps:
-1. **Clone repository on your server:**
-   ```bash
-   git clone https://github.com/TusharMis/truthLence_ai.git
-   cd truthLence_ai
+---
+
+### Step 3: Connect Frontend to Backend
+
+1. Open your live Vercel URL in your browser.
+2. Click the **Gear icon (⚙️)** in the top right corner.
+3. Paste your Render backend URL (e.g., `https://truthlens-backend-api.onrender.com`).
+4. Click **"Test Connection"** to verify, then **"Save & Reconnect"**.
+5. The top status pill will turn green: **● Render API: Connected**!
+
+*(Note: On Render's free tier, servers sleep after 15 minutes of inactivity. When woken, the initial request takes ~45 seconds to spin up, after which it runs at full speed).*
+
+---
+
+## 🌟 Alternative 1: Streamlit Community Cloud (Free & Direct)
+
+If you prefer to deploy the full-stack Streamlit app in one click:
+1. Visit [share.streamlit.io](https://share.streamlit.io/).
+2. Click **"New app"**, select `TusharMis/truthLence_ai`, branch `main`, main file `run.py`.
+3. Under **Advanced Settings > Secrets**, paste:
+   ```toml
+   GEMINI_API_KEY = "your_actual_gemini_api_key_here"
+   TAVILY_API_KEY = "your_actual_tavily_api_key_here"
    ```
+4. Click **Deploy!**.
 
-2. **Configure Environment Variables:**
-   ```bash
-   cp .env.example .env
-   nano .env
-   ```
-   Add your real keys:
-   ```env
-   GEMINI_API_KEY=AIzaSy...
-   TAVILY_API_KEY=tvly-...
-   ```
+---
 
-3. **Build & Start with Docker Compose:**
-   ```bash
-   docker compose up -d --build
-   ```
+## 🐳 Alternative 2: Self-Hosted Docker Compose (VPS / Cloud VM)
 
-4. **Verify Container Health:**
-   ```bash
-   docker ps
-   curl -I http://localhost:8501/_stcore/health
-   ```
+Deploy directly on Ubuntu, Debian, AWS EC2, or DigitalOcean:
 
-5. **(Optional) Configure Nginx Reverse Proxy with HTTPS (Certbot/Let's Encrypt):**
-   ```nginx
-   server {
-       server_name truthlens.yourdomain.com;
-
-       location / {
-           proxy_pass http://localhost:8501;
-           proxy_http_version 1.1;
-           proxy_set_header Upgrade $http_upgrade;
-           proxy_set_header Connection "upgrade";
-           proxy_set_header Host $host;
-           proxy_set_header X-Real-IP $remote_addr;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-           proxy_set_header X-Forwarded-Proto $scheme;
-           proxy_read_timeout 86400;
-       }
-   }
-   ```
-   Run `sudo certbot --nginx -d truthlens.yourdomain.com` for free automatic SSL.
+```bash
+git clone https://github.com/TusharMis/truthLence_ai.git
+cd truthLence_ai
+cp .env.example .env
+nano .env # Set your GEMINI_API_KEY
+docker compose up -d --build
+```
