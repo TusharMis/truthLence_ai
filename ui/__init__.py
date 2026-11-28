@@ -4,9 +4,13 @@ UI package for TruthLens AI: Styling, themes, and modular components.
 
 from .components import (
     safe_html,
+    render_navbar,
+    render_hero,
     render_header,
+    render_agent_progress,
     render_investigation_progress,
     render_workflow_section,
+    render_empty_state,
     render_empty_results,
     render_active_query_banner,
     render_verdict_card,
@@ -23,9 +27,13 @@ from .styles import DARK_THEME_CSS, LIGHT_THEME_CSS, get_theme_css
 
 __all__ = [
     "safe_html",
+    "render_navbar",
+    "render_hero",
     "render_header",
+    "render_agent_progress",
     "render_investigation_progress",
     "render_workflow_section",
+    "render_empty_state",
     "render_empty_results",
     "render_active_query_banner",
     "render_verdict_card",

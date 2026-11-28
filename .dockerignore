@@ -1,0 +1,49 @@
+# ==============================================================================
+# TruthLens AI - Docker Ignore
+# Excludes local environments, secrets, test artifacts, and bytecode
+# ==============================================================================
+
+# Version control
+.git
+.gitignore
+
+# Secrets and environment configurations (NEVER bake into image)
+.env
+*.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+secrets.toml
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python cache & compiled bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+
+# Testing & coverage artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+
+# Temporary, OS and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Logs and runtime artifacts
+logs/
+exports/
+*.log
