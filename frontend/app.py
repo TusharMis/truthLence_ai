@@ -15,10 +15,18 @@ Architecture:
 """
 
 import json
+import os
+import sys
 import uuid
 from datetime import datetime
+from pathlib import Path
 from PIL import Image
 import streamlit as st
+
+# Ensure repository root is on sys.path regardless of entrypoint or cloud working dir
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from backend.config import settings
 from backend.services.fact_check_service import FactCheckService

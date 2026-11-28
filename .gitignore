@@ -10,9 +10,9 @@
 !.env.example
 
 # Streamlit secrets & internal configuration
-.streamlit/secrets.toml
+.streamlit/*
+!.streamlit/config.toml
 secrets.toml
-.streamlit/
 
 # Python cache & compiled bytecode
 __pycache__/
