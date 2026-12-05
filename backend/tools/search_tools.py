@@ -10,6 +10,11 @@ import logging
 from typing import List, Dict, Any, Optional
 from urllib.parse import urlparse
 from backend.config import settings
+from backend.tools.source_quality import (
+    assess_source_credibility,
+    canonicalize_url,
+    extract_clean_domain,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +46,7 @@ def is_trusted_domain(url: str) -> bool:
 
 def extract_domain(url: str) -> str:
     """Extracts clean root domain from a URL."""
-    try:
-        domain = urlparse(url).netloc.lower()
-        if domain.startswith("www."):
-            domain = domain[4:]
-        return domain or "unknown"
-    except Exception:
-        return "unknown"
+    return extract_clean_domain(url)
 
 
 class SearchEngine:
@@ -85,13 +84,28 @@ class SearchEngine:
                     url = r.get("url", "").strip()
                     if not url:
                         continue
+                    title = r.get("title", "Untitled Source").strip()
+                    snippet = r.get("content", "").strip()
+                    pub_date = r.get("published_date") or None
+                    cred = assess_source_credibility(
+                        url, title=title, snippet=snippet, published_date=pub_date
+                    )
                     formatted.append({
-                        "title": r.get("title", "Untitled Source").strip(),
+                        "title": title,
                         "url": url,
-                        "snippet": r.get("content", "").strip(),
+                        "canonical_url": canonicalize_url(url),
+                        "snippet": snippet,
                         "domain": extract_domain(url),
                         "is_trusted": is_trusted_domain(url),
                         "score": r.get("score", 0.0),
+                        "published_date": pub_date,
+                        "retrieval_query": query,
+                        "search_provider": "tavily",
+                        "credibility_score": cred["credibility_score"],
+                        "credibility_category": cred["credibility_category"],
+                        "credibility_reason": cred["credibility_reason"],
+                        "source_tier": cred["source_tier"],
+                        "priority_rank": cred["priority_rank"],
                     })
                 if formatted:
                     logger.info(f"Tavily search retrieved {len(formatted)} results for: {query}")
@@ -112,13 +126,28 @@ class SearchEngine:
                     url = r.get("href", "").strip()
                     if not url:
                         continue
+                    title = r.get("title", "Untitled Source").strip()
+                    snippet = r.get("body", "").strip()
+                    pub_date = r.get("date") or r.get("published") or None
+                    cred = assess_source_credibility(
+                        url, title=title, snippet=snippet, published_date=pub_date
+                    )
                     formatted.append({
-                        "title": r.get("title", "Untitled Source").strip(),
+                        "title": title,
                         "url": url,
-                        "snippet": r.get("body", "").strip(),
+                        "canonical_url": canonicalize_url(url),
+                        "snippet": snippet,
                         "domain": extract_domain(url),
                         "is_trusted": is_trusted_domain(url),
                         "score": 0.5,
+                        "published_date": pub_date,
+                        "retrieval_query": query,
+                        "search_provider": "ddgs",
+                        "credibility_score": cred["credibility_score"],
+                        "credibility_category": cred["credibility_category"],
+                        "credibility_reason": cred["credibility_reason"],
+                        "source_tier": cred["source_tier"],
+                        "priority_rank": cred["priority_rank"],
                     })
                 logger.info(f"DuckDuckGo search retrieved {len(formatted)} results for: {query}")
                 return formatted

@@ -19,6 +19,7 @@ from frontend.components.presentation import (
     render_evidence_list,
     render_separated_evidence_lists,
     render_source_reliability_card,
+    render_ml_signal_card,
     render_references_list,
     render_terminal_logs,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "render_evidence_list",
     "render_separated_evidence_lists",
     "render_source_reliability_card",
+    "render_ml_signal_card",
     "render_references_list",
     "render_terminal_logs",
 ]

@@ -50,12 +50,27 @@ class FactCheckService:
         gemini_ready = settings.is_gemini_connected
         search_engine_name = "Tavily AI Search" if settings.is_tavily_connected else "DuckDuckGo (DDGS Fallback)"
 
+        ml_status: Dict[str, Any] = {
+            "ml_model_files_present": False,
+            "ml_model_loaded": False,
+            "ml_model_name": "LinearSVC",
+            "ml_dataset": "LIAR",
+            "ml_test_accuracy": 0.2644,
+            "ml_load_error": None,
+        }
+        try:
+            from ml_engine.src.predictor import get_ml_model_status
+            ml_status = get_ml_model_status()
+        except Exception as exc:
+            ml_status["ml_load_error"] = f"{type(exc).__name__}: {exc}"
+
         return {
             "gemini_connected": gemini_ready,
             "gemini_model": settings.GEMINI_MODEL,
             "tavily_connected": settings.is_tavily_connected,
             "active_search_engine": search_engine_name,
             "environment_valid": gemini_ready,
+            **ml_status,
         }
 
     def investigate(
@@ -63,7 +78,9 @@ class FactCheckService:
         claim: str,
         progress_callback: Optional[Callable[[str, str], None]] = None,
         origin_type: str = "TEXT",
-        origin_detail: Optional[str] = None
+        origin_detail: Optional[str] = None,
+        subject: Optional[str] = None,
+        speaker: Optional[str] = None
     ) -> FactCheckReport:
         """
         Validates claim and executes end-to-end multi-agent investigation.
@@ -78,12 +95,17 @@ class FactCheckService:
 
         clean_claim = (claim or "").strip()
         logger.info(f"Initiating investigation for claim: '{clean_claim[:60]}...' (origin: {origin_type})")
-        return self.orchestrator.run_investigation(
-            claim=clean_claim,
-            progress_callback=progress_callback,
-            origin_type=origin_type,
-            origin_detail=origin_detail
-        )
+        kwargs: Dict[str, Any] = {
+            "claim": clean_claim,
+            "progress_callback": progress_callback,
+            "origin_type": origin_type,
+            "origin_detail": origin_detail,
+        }
+        if subject is not None:
+            kwargs["subject"] = subject
+        if speaker is not None:
+            kwargs["speaker"] = speaker
+        return self.orchestrator.run_investigation(**kwargs)
 
     def extract_claim_from_image(
         self,

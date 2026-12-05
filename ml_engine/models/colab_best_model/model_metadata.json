@@ -1,0 +1,124 @@
+{
+    "project": "TruthLens AI",
+    "dataset": "LIAR",
+    "best_model": "best_svm",
+    "algorithm": "LinearSVC",
+    "tfidf_features": 20000,
+    "subject_features": 264,
+    "speaker_features": 346,
+    "total_features": 20610,
+    "validation_accuracy": 0.2796,
+    "validation_macro_f1": 0.2896,
+    "classes": [
+        "barely-true",
+        "false",
+        "half-true",
+        "mostly-true",
+        "pants-fire",
+        "true"
+    ],
+    "speaker_history_used": false,
+    "test_accuracy": 0.2644041041831097,
+    "test_macro_f1": 0.26630490329047557,
+    "test_classification_report": {
+        "barely-true": {
+            "precision": 0.23163841807909605,
+            "recall": 0.19339622641509435,
+            "f1-score": 0.21079691516709512,
+            "support": 212.0
+        },
+        "false": {
+            "precision": 0.2627118644067797,
+            "recall": 0.24899598393574296,
+            "f1-score": 0.2556701030927835,
+            "support": 249.0
+        },
+        "half-true": {
+            "precision": 0.22395833333333334,
+            "recall": 0.16226415094339622,
+            "f1-score": 0.18818380743982493,
+            "support": 265.0
+        },
+        "mostly-true": {
+            "precision": 0.28,
+            "recall": 0.31950207468879666,
+            "f1-score": 0.29844961240310075,
+            "support": 241.0
+        },
+        "pants-fire": {
+            "precision": 0.2773109243697479,
+            "recall": 0.358695652173913,
+            "f1-score": 0.3127962085308057,
+            "support": 92.0
+        },
+        "true": {
+            "precision": 0.2947761194029851,
+            "recall": 0.3798076923076923,
+            "f1-score": 0.3319327731092437,
+            "support": 208.0
+        },
+        "accuracy": 0.2644041041831097,
+        "macro avg": {
+            "precision": 0.2617326099319903,
+            "recall": 0.2771102967441059,
+            "f1-score": 0.26630490329047557,
+            "support": 1267.0
+        },
+        "weighted avg": {
+            "precision": 0.2590194120609531,
+            "recall": 0.2644041041831097,
+            "f1-score": 0.25885172473384765,
+            "support": 1267.0
+        }
+    },
+    "test_confusion_matrix": [
+        [
+            41,
+            44,
+            36,
+            38,
+            19,
+            34
+        ],
+        [
+            43,
+            62,
+            36,
+            34,
+            32,
+            42
+        ],
+        [
+            29,
+            56,
+            43,
+            70,
+            13,
+            54
+        ],
+        [
+            32,
+            30,
+            44,
+            77,
+            9,
+            49
+        ],
+        [
+            18,
+            20,
+            7,
+            4,
+            33,
+            10
+        ],
+        [
+            14,
+            24,
+            26,
+            52,
+            13,
+            79
+        ]
+    ]
+}

@@ -10,7 +10,7 @@ Research Agent (Tavily live search)
 
 import logging
 from typing import Callable, Optional
-from backend.core.models import FactCheckState, FactCheckReport
+from backend.core.models import FactCheckState, FactCheckReport, MLPredictionSignal
 from backend.core.llm import GeminiClient
 from backend.tools.search_tools import SearchEngine
 from backend.tools.scraper_tools import WebScraper
@@ -18,6 +18,7 @@ from backend.agents.research_agent import ResearchAgent
 from backend.agents.evidence_agent import EvidenceAgent
 from backend.agents.verification_agent import VerificationAgent
 from backend.agents.report_agent import ReportAgent
+from ml_engine.src.predictor import predict_claim_signal
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +46,55 @@ class AgentOrchestrator:
         self.verification_agent = VerificationAgent(self.llm)
         self.report_agent = ReportAgent(self.llm)
 
+    def _collect_ml_signal(
+        self,
+        claim: str,
+        state: FactCheckState,
+        subject: Optional[str] = None,
+        speaker: Optional[str] = None
+    ) -> Optional[MLPredictionSignal]:
+        """
+        Runs the supplementary LIAR LinearSVC baseline safely.
+        Never raises and never influences the evidence-based verdict or confidence score.
+        """
+        try:
+            raw_signal = predict_claim_signal(
+                statement=claim,
+                subject=subject,
+                speaker=speaker
+            )
+            ml_signal = MLPredictionSignal(**raw_signal)
+            state.ml_signal = ml_signal
+            if ml_signal.available and ml_signal.predicted_label:
+                state.agent_logs.append(
+                    f"[ML Signal] Supplementary {ml_signal.model_name} ({ml_signal.dataset}, "
+                    f"{ml_signal.test_accuracy * 100:.2f}% test acc.) predicted: '{ml_signal.predicted_label}' "
+                    f"(subject='{ml_signal.subject_used}', speaker='{ml_signal.speaker_used}'). "
+                    "Advisory only; not used for final verdict."
+                )
+            else:
+                state.agent_logs.append(
+                    f"[ML Signal] Supplementary classifier unavailable ({ml_signal.error or 'not loaded'}). "
+                    "Continuing evidence-based pipeline."
+                )
+            return ml_signal
+        except Exception as exc:
+            logger.warning(f"Supplementary ML signal collection failed safely: {exc}")
+            fallback = MLPredictionSignal(available=False, error=f"{type(exc).__name__}: {exc}")
+            state.ml_signal = fallback
+            state.agent_logs.append(
+                f"[ML Signal] Supplementary classifier skipped due to error: {type(exc).__name__}."
+            )
+            return fallback
+
     def run_investigation(
         self,
         claim: str,
         progress_callback: Optional[Callable[[str, str], None]] = None,
         origin_type: str = "TEXT",
-        origin_detail: Optional[str] = None
+        origin_detail: Optional[str] = None,
+        subject: Optional[str] = None,
+        speaker: Optional[str] = None
     ) -> FactCheckReport:
         """
         Executes the multi-agent investigation sequence.
@@ -61,6 +105,8 @@ class AgentOrchestrator:
                               to update the Streamlit UI in real-time.
             origin_type: Source type (TEXT, IMAGE, URL).
             origin_detail: Detail about the origin (e.g., filename or URL).
+            subject: Optional claim subject metadata for supplementary ML baseline.
+            speaker: Optional speaker metadata for supplementary ML baseline.
 
         Returns:
             The finalized FactCheckReport.
@@ -76,6 +122,9 @@ class AgentOrchestrator:
         # Stage 1: Researching sources
         report_step("RESEARCH", "Researching sources across the live web...")
         subclaims = self.research_agent.analyze_and_search(claim, state)
+
+        # Supplementary ML Signal (isolated, non-blocking, never affects verdict/confidence)
+        self._collect_ml_signal(claim=claim, state=state, subject=subject, speaker=speaker)
 
         # Stage 2: Analyzing evidence
         report_step("EVIDENCE", "Analyzing evidence for supporting and opposing consensus...")

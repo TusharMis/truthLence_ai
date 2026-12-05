@@ -10,7 +10,7 @@ Professional, enterprise-grade components:
 """
 
 import html
-from typing import List, Optional
+from typing import Any, List, Optional
 import streamlit as st
 
 from backend.core.models import (
@@ -18,6 +18,8 @@ from backend.core.models import (
     SubClaimVerification,
     FactCheckReport,
     ConfidenceAssessment,
+    SourceAuditSummary,
+    MLPredictionSignal,
 )
 
 
@@ -106,7 +108,7 @@ def render_agent_progress(current_step: str = "IDLE", error_step: Optional[str] 
         {
             "id": "VERIFICATION",
             "name": "Verification Agent",
-            "desc": "Cross-checking claims and calculating calibrated confidence."
+            "desc": "Cross-checking claims and computing heuristic evidence confidence."
         },
         {
             "id": "REPORT",
@@ -212,10 +214,12 @@ def render_active_query_banner(query: str, origin_type: str = "TEXT", origin_det
 def render_verdict_card(
     verdict: str,
     confidence_score: float,
-    qualitative_level: Optional[str] = None
+    qualitative_level: Optional[str] = None,
+    sufficiency_status: Optional[str] = None,
+    raw_heuristic_score: Optional[float] = None,
 ) -> None:
     """
-    Renders linear-style verdict badge and calibrated confidence score.
+    Renders linear-style verdict badge, raw heuristic score, and evidence-qualified level.
     """
     verdict_clean = html.escape(str(verdict).strip())
     verdict_upper = verdict_clean.upper()
@@ -230,7 +234,11 @@ def render_verdict_card(
         badge_cls = "verdict-tag unverified"
 
     qual_str = html.escape(qualitative_level.upper()) if qualitative_level else "MODERATE"
-    conf_pct = int(confidence_score * 100) if confidence_score is not None else 50
+    suff_badge = f" • SUFFICIENCY: {html.escape(sufficiency_status.upper())}" if sufficiency_status else ""
+    conf_pct = int(confidence_score * 100) if confidence_score is not None else 25
+    raw_note = ""
+    if raw_heuristic_score is not None and int(raw_heuristic_score * 100) != conf_pct:
+        raw_note = f"Raw factor score: {int(raw_heuristic_score * 100)}% • "
 
     safe_html(
         f"""
@@ -239,9 +247,12 @@ def render_verdict_card(
                 <span class="section-label">Official Finding</span>
                 <span class="{badge_cls}">{verdict_clean}</span>
             </div>
-            <div class="verdict-score">
-                <div class="score-num">{conf_pct}%</div>
-                <div class="score-lbl">CONFIDENCE ({qual_str})</div>
+            <div class="verdict-score" style="flex-direction: column; align-items: flex-end; gap: 0.15rem;">
+                <div style="display: flex; align-items: baseline; gap: 0.4rem;">
+                    <div class="score-num">{conf_pct}%</div>
+                    <div class="score-lbl">HEURISTIC ESTIMATE ({qual_str}{suff_badge})</div>
+                </div>
+                <div style="font-size: 0.68rem; color: #71717A;">{raw_note}Evidence-qualified level • Not a statistically calibrated probability</div>
             </div>
         </div>
         """
@@ -253,11 +264,11 @@ def render_confidence_assessment_card(
     confidence_score: float
 ) -> None:
     """
-    Renders transparent 4-factor confidence audit:
+    Renders transparent 4-factor heuristic confidence audit:
     - Source Reliability (35%)
     - Source Relevance (25%)
-    - Consensus Agreement (25%)
-    - Evidence Quantity (15%)
+    - Independent Agreement (25%)
+    - Unique Quantity (15%)
     """
     if not assessment:
         conf_pct = int(confidence_score * 100)
@@ -266,7 +277,7 @@ def render_confidence_assessment_card(
             <div class="card-section">
                 <div class="section-label">Confidence Assessment</div>
                 <div style="font-size: 0.9rem; color: #F5F5F5;">
-                    Calibrated metric: <strong>{conf_pct}%</strong>
+                    Heuristic evidence-based confidence estimate: <strong>{conf_pct}%</strong> (not a statistically calibrated probability).
                 </div>
             </div>
             """
@@ -274,11 +285,22 @@ def render_confidence_assessment_card(
         return
 
     qual_level = html.escape(assessment.qualitative_level.upper())
+    suff_status = html.escape(getattr(assessment, "sufficiency_status", "LIMITED").upper())
+    label_note = html.escape(
+        getattr(
+            assessment,
+            "confidence_label_note",
+            "Heuristic evidence-based confidence estimate — not a statistically calibrated probability.",
+        )
+    )
     rel_pct = int(assessment.source_reliability_score * 100)
     rev_pct = int(assessment.source_relevance_score * 100)
     agr_pct = int(assessment.consensus_agreement_score * 100)
     qty_pct = int(assessment.evidence_quantity_score * 100)
     score_pct = int(assessment.calculated_score * 100) if assessment.calculated_score is not None else int(confidence_score * 100)
+    raw_val = getattr(assessment, "raw_heuristic_score", None)
+    raw_pct = int(raw_val * 100) if raw_val is not None else score_pct
+    qual_label = html.escape(str(getattr(assessment, "qualified_confidence_label", "") or f"{qual_level} ({suff_status})"))
 
     esc_explanation = html.escape(assessment.score_explanation)
     esc_limitations = html.escape(assessment.limitations)
@@ -286,33 +308,39 @@ def render_confidence_assessment_card(
     safe_html(
         f"""
         <div class="card-section">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
-                <span class="section-label">Multi-Factor Confidence Audit</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; flex-wrap: wrap; gap: 0.4rem;">
+                <span class="section-label" style="margin: 0;">Multi-Factor Heuristic Confidence Audit</span>
                 <span style="font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: #A1A1AA;">
-                    LEVEL: {qual_level} ({score_pct}%)
+                    RAW SCORE: {raw_pct}% • QUALIFIED LEVEL: {qual_level} ({score_pct}%) • SUFFICIENCY: {suff_status}
                 </span>
+            </div>
+            <div style="font-size: 0.76rem; color: #D4D4D8; margin-bottom: 0.25rem;">
+                <strong style="color: #F5F5F5;">Policy Rating:</strong> {qual_label}
+            </div>
+            <div style="font-size: 0.74rem; color: #A1A1AA; margin-bottom: 0.6rem;">
+                {label_note}
             </div>
 
             <div class="factor-grid">
                 <div class="factor-item">
                     <div class="factor-header">Reliability (35%)</div>
                     <div class="factor-val">{rel_pct}%</div>
-                    <div class="factor-desc">Academic & gov domain trust</div>
+                    <div class="factor-desc">Primary & source credibility</div>
                 </div>
                 <div class="factor-item">
                     <div class="factor-header">Relevance (25%)</div>
                     <div class="factor-val">{rev_pct}%</div>
-                    <div class="factor-desc">Direct correspondence to claim</div>
+                    <div class="factor-desc">Directness to claim</div>
                 </div>
                 <div class="factor-item">
                     <div class="factor-header">Agreement (25%)</div>
                     <div class="factor-val">{agr_pct}%</div>
-                    <div class="factor-desc">Consensus across sources</div>
+                    <div class="factor-desc">Independent group consensus</div>
                 </div>
                 <div class="factor-item">
                     <div class="factor-header">Quantity (15%)</div>
                     <div class="factor-val">{qty_pct}%</div>
-                    <div class="factor-desc">Sample diversity & depth</div>
+                    <div class="factor-desc">Unique usable sources</div>
                 </div>
             </div>
 
@@ -444,8 +472,8 @@ def render_separated_evidence_lists(
     context_items: Optional[List[EvidenceItem]] = None
 ) -> None:
     """
-    Renders supporting, opposing, and context evidence with full source traceability.
-    Only authentic web citations from the pipeline are displayed.
+    Renders supporting, opposing, and neutral/context evidence with source credibility,
+    primary/secondary tier, relevance assessment, duplicate/independence warnings, and clickable URLs.
     """
     context_items = context_items or []
 
@@ -460,7 +488,10 @@ def render_separated_evidence_lists(
             """
         )
         if not items:
-            st.info(f"No {stance_type.lower()} citations recorded in retrieved web intelligence.")
+            if stance_type == "OPPOSING":
+                st.info("No opposing evidence found in the retrieved sources.")
+            else:
+                st.info(f"No {stance_type.lower()} citations recorded in retrieved web intelligence.")
             return
 
         for item in items:
@@ -469,24 +500,60 @@ def render_separated_evidence_lists(
             esc_domain = html.escape(str(item.domain))
             esc_snippet = html.escape(str(item.snippet))
 
-            trust_badge = '<span class="badge-trust">VERIFIED DOMAIN</span>' if item.is_trusted_domain else ''
-            entry_cls = f"evidence-entry {stance_type.lower()}"
+            cred_score = getattr(item, "credibility_score", 48)
+            cred_cat = html.escape(str(getattr(item, "credibility_category", "Unclassified Web Source")))
+            pub_id = getattr(item, "publisher_identity", None)
+            pub_id_str = f" • {html.escape(str(pub_id))}" if pub_id else ""
+            tier = html.escape(str(getattr(item, "source_tier", "UNKNOWN")))
+            rel_pct = int(getattr(item, "relevance_score", 0.5) * 100)
+            directness = html.escape(str(getattr(item, "evidence_directness", "UNKNOWN")))
+            rel_expl = html.escape(str(getattr(item, "relevance_explanation", "") or ""))
+            pub_date = getattr(item, "published_date", None)
+            date_str = f" • Date: {html.escape(str(pub_date))}" if pub_date else ""
+
+            tier_badge_style = (
+                "background: #062E1E; color: #34D399; border: 1px solid #064E3B;"
+                if tier == "PRIMARY"
+                else "background: #202024; color: #A1A1AA; border: 1px solid #29292E;"
+            )
+            tier_badge = f'<span style="{tier_badge_style} padding: 0.05rem 0.35rem; border-radius: 3px; font-size: 0.66rem; font-weight: 600;">{tier}</span>'
+
+            ind_status = getattr(item, "independence_status", "UNCERTAIN")
+            dup_warning = ""
+            if getattr(item, "is_duplicate", False):
+                dup_reason = html.escape(str(getattr(item, "duplicate_reason", "Duplicate source")))
+                dup_warning = f'<div style="font-size: 0.72rem; color: #FBBF24; margin-top: 0.35rem;">⚠ Duplicate/Near-Duplicate: {dup_reason}</div>'
+            elif ind_status == "SHARED_ORIGIN":
+                origin = html.escape(str(getattr(item, "shared_origin_hint", None) or getattr(item, "independence_group_id", "shared group")))
+                dup_warning = f'<div style="font-size: 0.72rem; color: #FBBF24; margin-top: 0.35rem;">⚠ Shared Reporting Origin ({origin}): counted in same independent group</div>'
+            elif ind_status == "UNCERTAIN":
+                dup_warning = '<div style="font-size: 0.72rem; color: #A1A1AA; margin-top: 0.35rem;">ℹ Source independence uncertain</div>'
+
+            entry_cls = f"evidence-entry {'context' if stance_type == 'NEUTRAL' else stance_type.lower()}"
+            rel_html = f'<div style="font-size: 0.74rem; color: #A1A1AA; margin-top: 0.35rem;"><strong>Relevance ({rel_pct}%, {directness}):</strong> {rel_expl}</div>' if rel_expl else f'<div style="font-size: 0.74rem; color: #A1A1AA; margin-top: 0.35rem;">Relevance: {rel_pct}% ({directness})</div>'
 
             safe_html(
                 f"""
                 <div class="{entry_cls}">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap;">
                         <a href="{esc_url}" target="_blank" class="evidence-title">{esc_title} ↗</a>
-                        {trust_badge}
+                        <div style="display: flex; gap: 0.35rem; align-items: center;">
+                            {tier_badge}
+                            <span style="font-size: 0.66rem; font-family: 'JetBrains Mono', monospace; color: #D4D4D8; background: #18181B; border: 1px solid #29292E; padding: 0.05rem 0.35rem; border-radius: 3px;">{cred_score}/100</span>
+                        </div>
                     </div>
                     <div class="evidence-meta">
                         <span>DOMAIN: {esc_domain}</span>
+                        <span>•</span>
+                        <span>{cred_cat}{pub_id_str}{date_str}</span>
                         <span>•</span>
                         <a href="{esc_url}" target="_blank">View Original Source</a>
                     </div>
                     <div class="evidence-snippet">
                         "{esc_snippet}"
                     </div>
+                    {rel_html}
+                    {dup_warning}
                 </div>
                 """
             )
@@ -497,44 +564,87 @@ def render_separated_evidence_lists(
     # 2. Opposing Evidence
     render_group(opposing_items, "OPPOSING", "Opposing & Debunking Evidence", "#F87171")
 
-    # 3. Context Citations
+    # 3. Neutral / Context Citations
     if context_items:
-        render_group(context_items, "CONTEXT", "Background Context & Historical Nuance", "#A1A1AA")
+        render_group(context_items, "NEUTRAL", "Neutral & Background Context", "#A1A1AA")
 
 
 def render_evidence_list(evidence_items: List[EvidenceItem]) -> None:
     """Backwards-compatible helper."""
-    supporting = [e for e in evidence_items if getattr(e, "stance_tag", "SUPPORTING") == "SUPPORTING"]
-    opposing = [e for e in evidence_items if getattr(e, "stance_tag", "SUPPORTING") == "OPPOSING"]
-    context = [e for e in evidence_items if getattr(e, "stance_tag", "SUPPORTING") == "CONTEXT"]
+    supporting = [e for e in evidence_items if getattr(e, "stance_tag", "NEUTRAL") == "SUPPORTING"]
+    opposing = [e for e in evidence_items if getattr(e, "stance_tag", "NEUTRAL") == "OPPOSING"]
+    context = [e for e in evidence_items if getattr(e, "stance_tag", "NEUTRAL") in ("NEUTRAL", "CONTEXT")]
     render_separated_evidence_lists(supporting, opposing, context)
 
 
 def render_source_reliability_card(
     source_analysis: Optional[str],
-    evidence: List[EvidenceItem]
+    evidence: List[EvidenceItem],
+    source_audit: Optional[SourceAuditSummary] = None
 ) -> None:
-    """Renders domain credibility audit breakdown."""
-    total = len(evidence)
-    trusted_count = sum(1 for e in evidence if e.is_trusted_domain)
-    trusted_pct = int((trusted_count / max(1, total)) * 100)
+    """Renders domain credibility, deduplication, primary/secondary, and independence audit breakdown."""
+    total_retrieved = source_audit.total_retrieved if source_audit else len(evidence)
+    unique_count = source_audit.unique_sources if source_audit else sum(1 for e in evidence if not getattr(e, "is_duplicate", False))
+    dup_count = source_audit.duplicate_count if source_audit else max(0, len(evidence) - unique_count)
+    primary_count = source_audit.primary_sources_count if source_audit else sum(1 for e in evidence if getattr(e, "source_tier", "UNKNOWN") == "PRIMARY" and not getattr(e, "is_duplicate", False))
+    secondary_count = source_audit.secondary_sources_count if source_audit else sum(1 for e in evidence if getattr(e, "source_tier", "UNKNOWN") == "SECONDARY" and not getattr(e, "is_duplicate", False))
+    unclassified_count = (
+        getattr(source_audit, "unclassified_sources_count", None)
+        if source_audit and getattr(source_audit, "unclassified_sources_count", None) is not None
+        else max(0, unique_count - primary_count - secondary_count)
+    )
+    if primary_count + secondary_count + unclassified_count != unique_count:
+        unclassified_count = max(0, unique_count - primary_count - secondary_count)
+    confirmed_indep = (
+        source_audit.confirmed_independent_groups
+        if source_audit
+        else len({getattr(e, "independence_group_id", e.domain) for e in evidence if not getattr(e, "is_duplicate", False) and getattr(e, "independence_status", "UNCERTAIN") == "INDEPENDENT"})
+    )
+    conf_sup_groups = getattr(source_audit, "confirmed_supporting_groups", 0) if source_audit else 0
+    conf_opp_groups = getattr(source_audit, "confirmed_opposing_groups", 0) if source_audit else 0
+    shared_groups = (
+        source_audit.shared_origin_groups
+        if source_audit
+        else len({getattr(e, "independence_group_id", e.domain) for e in evidence if not getattr(e, "is_duplicate", False) and getattr(e, "independence_status", "UNCERTAIN") == "SHARED_ORIGIN"})
+    )
+    uncertain_ind = source_audit.uncertain_independence_count if source_audit else sum(1 for e in evidence if getattr(e, "independence_status", "UNCERTAIN") == "UNCERTAIN" and not getattr(e, "is_duplicate", False))
+    sup_count = source_audit.supporting_count if source_audit else sum(1 for e in evidence if e.stance_tag == "SUPPORTING" and not getattr(e, "is_duplicate", False))
+    opp_count = source_audit.opposing_count if source_audit else sum(1 for e in evidence if e.stance_tag == "OPPOSING" and not getattr(e, "is_duplicate", False))
+    neut_count = source_audit.neutral_count if source_audit else sum(1 for e in evidence if e.stance_tag in ("NEUTRAL", "CONTEXT") and not getattr(e, "is_duplicate", False))
 
     unique_domains = sorted(list({e.domain for e in evidence if e.domain}))
     domains_html = " • ".join(html.escape(d) for d in unique_domains[:10])
 
     analysis_text = source_analysis or (
-        f"Evaluated {total} independent live citations across {len(unique_domains)} domains. "
-        f"{trusted_pct}% of sources originate from high-credibility academic, governmental, or verified media publishers."
+        f"Audited {total_retrieved} retrieved source(s): {unique_count} unique across {confirmed_indep} confirmed independent group(s) "
+        f"({conf_sup_groups} supporting, {conf_opp_groups} opposing; {shared_groups} shared-origin, {uncertain_ind} uncertain), "
+        f"with {primary_count} primary, {secondary_count} secondary, and {unclassified_count} unclassified source(s)."
     )
     esc_analysis = html.escape(analysis_text)
+
+    notices = []
+    if primary_count == 0:
+        notices.append("⚠ No claim-verifying official primary source retrieved; relying on secondary corroboration.")
+    if opp_count == 0:
+        notices.append("ℹ No opposing evidence found in the retrieved sources.")
+    notices_html = ""
+    if notices:
+        notices_html = "<div style='font-size: 0.78rem; color: #FBBF24; margin-top: 0.5rem;'>" + "<br>".join(html.escape(n) for n in notices) + "</div>"
 
     safe_html(
         f"""
         <div class="card-section">
-            <div class="section-label">Source Credibility & Domain Audit</div>
-            <div style="display: flex; gap: 1.5rem; margin-bottom: 0.75rem; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: #D4D4D8;">
-                <div>Total Sources: <strong style="color: #F5F5F5;">{total}</strong></div>
-                <div>Authoritative Domains: <strong style="color: #34D399;">{trusted_count} ({trusted_pct}%)</strong></div>
+            <div class="section-label">Source Credibility, Deduplication & Independence Audit</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: #D4D4D8;">
+                <div>Retrieved: <strong style="color: #F5F5F5;">{total_retrieved}</strong></div>
+                <div>Unique: <strong style="color: #F5F5F5;">{unique_count}</strong></div>
+                <div>Duplicates: <strong style="color: #FBBF24;">{dup_count}</strong></div>
+                <div>Confirmed Indep. Groups: <strong style="color: #34D399;">{confirmed_indep}</strong></div>
+                <div>Confirmed Sup. / Opp.: <strong style="color: #34D399;">{conf_sup_groups} / {conf_opp_groups}</strong></div>
+                <div>Shared-Origin: <strong style="color: #A1A1AA;">{shared_groups}</strong></div>
+                <div>Uncertain Indep.: <strong style="color: #A1A1AA;">{uncertain_ind}</strong></div>
+                <div>Primary / Sec. / Uncl.: <strong style="color: #F5F5F5;">{primary_count} / {secondary_count} / {unclassified_count}</strong></div>
+                <div>Sup. / Opp. / Neut.: <strong style="color: #F5F5F5;">{sup_count} / {opp_count} / {neut_count}</strong></div>
             </div>
             <div style="font-size: 0.74rem; font-family: 'JetBrains Mono', monospace; color: #71717A; margin-bottom: 0.5rem;">
                 Domains: {domains_html}
@@ -542,6 +652,7 @@ def render_source_reliability_card(
             <div style="font-size: 0.84rem; line-height: 1.5; color: #A1A1AA;">
                 {esc_analysis}
             </div>
+            {notices_html}
         </div>
         """
     )
@@ -551,7 +662,7 @@ def render_references_list(
     references: List[str],
     evidence: Optional[List[EvidenceItem]] = None
 ) -> None:
-    """Renders clean, verified citations index with clickable URLs."""
+    """Renders clean, verified citations index with credibility, tier, stance, independence, and clickable URLs."""
     safe_html('<div class="section-label" style="margin-top: 1rem;">References & Verified Citations Index</div>')
 
     items = evidence if evidence else []
@@ -577,16 +688,86 @@ def render_references_list(
         esc_title = html.escape(str(item.title))
         esc_url = html.escape(str(item.url))
         esc_domain = html.escape(str(item.domain))
+        cred_score = getattr(item, "credibility_score", 50)
+        cred_cat = html.escape(str(getattr(item, "credibility_category", "Unclassified")))
+        tier = html.escape(str(getattr(item, "source_tier", "UNKNOWN")))
+        stance = html.escape(str(getattr(item, "stance_tag", "NEUTRAL")))
+        ind_status = html.escape(str(getattr(item, "independence_status", "UNCERTAIN")))
+        dup_tag = " • DUPLICATE" if getattr(item, "is_duplicate", False) else ""
 
         safe_html(
             f"""
-            <div class="ref-row">
-                <div style="display: flex; align-items: center; gap: 0.4rem; overflow: hidden; text-overflow: ellipsis;">
-                    <span style="font-family: 'JetBrains Mono', monospace; color: #71717A;">[{idx}]</span>
-                    <a href="{esc_url}" target="_blank">{esc_title} ↗</a>
+            <div class="ref-row" style="flex-direction: column; align-items: stretch; gap: 0.25rem;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; overflow: hidden; text-overflow: ellipsis;">
+                        <span style="font-family: 'JetBrains Mono', monospace; color: #71717A;">[{idx}]</span>
+                        <a href="{esc_url}" target="_blank">{esc_title} ↗</a>
+                    </div>
+                    <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #A1A1AA;">
+                        {esc_domain} • {cred_score}/100 ({tier})
+                    </div>
                 </div>
-                <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: #71717A; margin-left: 0.75rem;">
-                    {esc_domain}
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: #71717A;">
+                    {cred_cat} • Stance: {stance} • Independence: {ind_status}{dup_tag}
+                </div>
+            </div>
+            """
+        )
+
+
+def render_ml_signal_card(ml_signal: Optional[MLPredictionSignal]) -> None:
+    """
+    Renders the isolated experimental ML baseline signal separately from the official verdict.
+    Never displays LinearSVC decision margins as probabilities.
+    """
+    if ml_signal is None:
+        return
+
+    esc_model = html.escape(str(ml_signal.model_name))
+    esc_dataset = html.escape(str(ml_signal.dataset))
+    acc_pct = f"{ml_signal.test_accuracy * 100:.2f}%"
+    esc_disclaimer = html.escape(str(ml_signal.disclaimer))
+
+    if ml_signal.available and ml_signal.predicted_label:
+        esc_label = html.escape(str(ml_signal.predicted_label).upper())
+        esc_subject = html.escape(str(ml_signal.subject_used))
+        esc_speaker = html.escape(str(ml_signal.speaker_used))
+
+        safe_html(
+            f"""
+            <div class="card-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; gap: 0.5rem; flex-wrap: wrap;">
+                    <span class="section-label" style="margin: 0;">Supplementary ML Signal (Experimental)</span>
+                    <span style="font-size: 0.72rem; font-family: 'JetBrains Mono', monospace; color: #A1A1AA; background: #18181B; border: 1px solid #27272A; padding: 0.18rem 0.55rem; border-radius: 4px;">
+                        {esc_model} • {esc_dataset} ({acc_pct} test acc.)
+                    </span>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.65rem;">
+                    <div>
+                        <span style="font-size: 0.76rem; color: #71717A; display: block; margin-bottom: 0.2rem;">LIAR Baseline Class Prediction</span>
+                        <span style="display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 0.84rem; font-weight: 600; color: #E4E4E7; background: #1F1F23; border: 1px solid #3F3F46; padding: 0.25rem 0.65rem; border-radius: 4px;">
+                            {esc_label}
+                        </span>
+                    </div>
+                    <div style="font-size: 0.76rem; font-family: 'JetBrains Mono', monospace; color: #A1A1AA;">
+                        Subject: <strong style="color: #D4D4D8;">{esc_subject}</strong> &nbsp;|&nbsp; Speaker: <strong style="color: #D4D4D8;">{esc_speaker}</strong>
+                    </div>
+                </div>
+                <div style="font-size: 0.78rem; line-height: 1.45; color: #A1A1AA; padding-top: 0.5rem; border-top: 1px solid #202024;">
+                    <strong style="color: #D4D4D8;">Note:</strong> {esc_disclaimer}
+                </div>
+            </div>
+            """
+        )
+    else:
+        esc_err = html.escape(str(ml_signal.error or "Model artifacts unavailable in current runtime."))
+        safe_html(
+            f"""
+            <div class="card-section">
+                <div class="section-label">Supplementary ML Signal (Experimental)</div>
+                <div style="font-size: 0.82rem; color: #A1A1AA; line-height: 1.5;">
+                    Supplementary {esc_model} ({esc_dataset}) signal unavailable: <span style="font-family: 'JetBrains Mono', monospace; color: #71717A;">{esc_err}</span>.
+                    Official verdict relies exclusively on live web evidence.
                 </div>
             </div>
             """
@@ -603,8 +784,96 @@ def render_terminal_logs(logs: List[str]) -> None:
     safe_html(f'<div class="terminal-console">{escaped_logs}</div>')
 
 
+def build_markdown_dossier(report: Any) -> str:
+    """
+    Builds canonical Markdown dossier export synchronized across Executive Summary,
+    Confidence Audit, Calculation Audit, Source Audit, Evidence Matrix, and Research Constraints.
+    """
+    assess = getattr(report, "confidence_assessment", None)
+    score_pct = int((report.confidence_score or 0.0) * 100)
+    raw_val = getattr(assess, "raw_heuristic_score", None) if assess else None
+    raw_pct = int(raw_val * 100) if raw_val is not None else score_pct
+    qual_lvl = getattr(assess, "qualitative_level", "MODERATE") if assess else "MODERATE"
+    suff = getattr(assess, "sufficiency_status", "LIMITED") if assess else "LIMITED"
+    qual_lbl = (
+        getattr(assess, "qualified_confidence_label", "") or f"{qual_lvl} ({suff})"
+        if assess
+        else f"{qual_lvl} ({suff})"
+    )
+
+    md = (
+        "# TruthLens AI — Fact-Checking Dossier\n"
+        f"**Query:** {report.claim}\n"
+        f"**Verdict:** {report.verdict}\n"
+        f"**Raw Heuristic Factor Score:** {raw_pct}%\n"
+        f"**Evidence-Qualified Confidence Level:** {qual_lbl}\n"
+        f"**Sufficiency Status:** {suff}\n"
+        f"**Input Origin:** {getattr(report, 'origin_type', 'TEXT')} ({getattr(report, 'origin_detail', 'Direct Input')})\n"
+        f"**Timestamp:** {report.created_at.strftime('%Y-%m-%d %H:%M:%S UTC')}\n\n"
+        "## Executive Findings Summary\n"
+        f"{report.executive_summary}\n\n"
+    )
+
+    if assess:
+        md += (
+            "## Confidence & Calculation Audit\n"
+            f"- **Reliability (35%):** {int(assess.source_reliability_score * 100)}%\n"
+            f"- **Relevance (25%):** {int(assess.source_relevance_score * 100)}%\n"
+            f"- **Agreement (25%):** {int(assess.consensus_agreement_score * 100)}%\n"
+            f"- **Quantity (15%):** {int(assess.evidence_quantity_score * 100)}%\n"
+            f"- **Calculation Audit:** {assess.score_explanation}\n\n"
+        )
+
+    audit = getattr(report, "source_audit", None)
+    if audit:
+        uncl_cnt = getattr(
+            audit,
+            "unclassified_sources_count",
+            max(0, audit.unique_sources - audit.primary_sources_count - audit.secondary_sources_count),
+        )
+        conf_sup = getattr(audit, "confirmed_supporting_groups", 0)
+        conf_opp = getattr(audit, "confirmed_opposing_groups", 0)
+        md += (
+            "## Source Audit Summary\n"
+            f"- **Total Retrieved:** {audit.total_retrieved}\n"
+            f"- **Unique Sources:** {audit.unique_sources}\n"
+            f"- **Duplicates Flagged:** {audit.duplicate_count}\n"
+            f"- **Primary / Secondary / Unclassified:** {audit.primary_sources_count} / {audit.secondary_sources_count} / {uncl_cnt}\n"
+            f"- **Supporting / Opposing / Neutral-Context-Irrelevant:** {audit.supporting_count} / {audit.opposing_count} / {audit.neutral_count}\n"
+            f"- **Confirmed Independent Groups:** {audit.confirmed_independent_groups} ({conf_sup} supporting, {conf_opp} opposing)\n"
+            f"- **Shared-Origin Groups:** {audit.shared_origin_groups}\n"
+            f"- **Uncertain Independence:** {audit.uncertain_independence_count}\n\n"
+        )
+
+    if getattr(report, "potential_biases", None):
+        md += f"## Potential Bias & Reporting Angle\n{report.potential_biases}\n\n"
+
+    if getattr(report, "limitations", None):
+        md += f"## Research Constraints\n{report.limitations}\n\n"
+
+    md += "## Deconstructed Propositions\n"
+    for v in report.verifications:
+        md += f"- **[{v.stance}]** {v.subclaim_statement} (Confidence: {int(v.confidence_score * 100)}%)\n  *Reasoning:* {v.reasoning}\n"
+
+    md += "\n## Citations\n"
+    for ref in report.references:
+        md += f"- {ref}\n"
+
+    ml_sig = getattr(report, "ml_signal", None)
+    if ml_sig and getattr(ml_sig, "available", False) and getattr(ml_sig, "predicted_label", None):
+        md += (
+            "\n## Supplementary ML Signal (Experimental)\n"
+            f"- **Predicted LIAR Class:** {ml_sig.predicted_label}\n"
+            f"- **Model / Dataset:** {ml_sig.model_name} on {ml_sig.dataset} "
+            f"({ml_sig.test_accuracy * 100:.2f}% test accuracy)\n"
+            f"- **Note:** {ml_sig.disclaimer}\n"
+        )
+    return md
+
+
 __all__ = [
     "safe_html",
+    "build_markdown_dossier",
     "render_navbar",
     "render_hero",
     "render_header",
@@ -621,6 +890,7 @@ __all__ = [
     "render_evidence_list",
     "render_separated_evidence_lists",
     "render_source_reliability_card",
+    "render_ml_signal_card",
     "render_references_list",
     "render_terminal_logs",
 ]

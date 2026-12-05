@@ -28,6 +28,13 @@ python-multipart>=0.0.9
 # Data Models & Schema Validation
 pydantic>=2.7.0
 
+# Supplementary ML Signal Classifier (LinearSVC on LIAR)
+scikit-learn==1.6.1
+joblib>=1.4.0
+pandas>=2.2.0
+numpy>=1.26.0
+scipy>=1.13.0
+
 # Testing & Quality Assurance
 pytest>=8.0.0
 pytest-mock>=3.12.0

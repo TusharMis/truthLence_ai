@@ -6,7 +6,7 @@ Autonomous 4-Agent Pipeline:
 - Research Agent (Decomposition & Live Web Intelligence)
 - Evidence Agent (Stance Categorization & Authority Assessment)
 - Verification Agent (Forensic Cross-Examination & Factor Scoring)
-- Report Agent (Dossier Synthesis & Calibrated Truth Rating)
+- Report Agent (Dossier Synthesis & Heuristic Evidence-Based Verdict)
 
 Architecture:
 - Pure presentation layer calling FactCheckService in backend.services
@@ -49,8 +49,10 @@ from frontend.components.presentation import (
     render_evidence_list,
     render_separated_evidence_lists,
     render_source_reliability_card,
+    render_ml_signal_card,
     render_references_list,
     render_terminal_logs,
+    build_markdown_dossier,
 )
 
 # 1. Page Configuration: Clean enterprise layout with collapsible history sidebar
@@ -482,7 +484,9 @@ def main():
 
             # 2. Official Verdict
             qual_lvl = report.confidence_assessment.qualitative_level if report.confidence_assessment else None
-            render_verdict_card(report.verdict, report.confidence_score, qual_lvl)
+            suff_lvl = report.confidence_assessment.sufficiency_status if report.confidence_assessment else None
+            raw_heur = getattr(report.confidence_assessment, "raw_heuristic_score", None) if report.confidence_assessment else None
+            render_verdict_card(report.verdict, report.confidence_score, qual_lvl, suff_lvl, raw_heur)
 
             # 3. Transparent Multi-Factor Confidence Assessment
             render_confidence_assessment_card(report.confidence_assessment, report.confidence_score)
@@ -495,8 +499,15 @@ def main():
                 limitations=report.limitations
             )
 
-            # 5. Source Credibility Audit
-            render_source_reliability_card(report.source_reliability_analysis, report.evidence_sources)
+            # 5. Source Credibility, Deduplication & Independence Audit
+            render_source_reliability_card(
+                report.source_reliability_analysis,
+                report.evidence_sources,
+                getattr(report, "source_audit", None)
+            )
+
+            # 6. Supplementary ML Signal (Experimental, strictly separate from official verdict)
+            render_ml_signal_card(getattr(report, "ml_signal", None))
 
     with tab_evidence:
         if not report:
@@ -507,9 +518,9 @@ def main():
                 "Supporting and opposing sources are rigorously segregated to eliminate confirmation bias."
             )
             render_separated_evidence_lists(
-                supporting_items=report.supporting_evidence or [e for e in report.evidence_sources if e.stance_tag == "SUPPORTING"],
-                opposing_items=report.opposing_evidence or [e for e in report.evidence_sources if e.stance_tag == "OPPOSING"],
-                context_items=report.context_evidence or [e for e in report.evidence_sources if e.stance_tag == "CONTEXT"]
+                supporting_items=report.supporting_evidence or [e for e in report.evidence_sources if e.stance_tag == "SUPPORTING" and not getattr(e, "is_duplicate", False)],
+                opposing_items=report.opposing_evidence or [e for e in report.evidence_sources if e.stance_tag == "OPPOSING" and not getattr(e, "is_duplicate", False)],
+                context_items=getattr(report, "neutral_evidence", None) or report.context_evidence or [e for e in report.evidence_sources if e.stance_tag in ("NEUTRAL", "CONTEXT") and not getattr(e, "is_duplicate", False)]
             )
 
     with tab_claims:
@@ -535,25 +546,8 @@ def main():
             st.markdown("#### Export Dossier")
             col_exp1, col_exp2 = st.columns(2)
 
-            # Markdown Report Generator
-            md_content = f"""# TruthLens AI — Fact-Checking Dossier
-**Query:** {report.claim}
-**Verdict:** {report.verdict}
-**Confidence:** {int(report.confidence_score * 100)}%
-**Input Origin:** {getattr(report, 'origin_type', 'TEXT')} ({getattr(report, 'origin_detail', 'Direct Input')})
-**Timestamp:** {report.created_at.strftime('%Y-%m-%d %H:%M:%S UTC')}
-
-## Executive Summary
-{report.executive_summary}
-
-## Deconstructed Propositions
-"""
-            for v in report.verifications:
-                md_content += f"- **[{v.stance}]** {v.subclaim_statement} (Confidence: {int(v.confidence_score * 100)}%)\n  *Reasoning:* {v.reasoning}\n"
-
-            md_content += "\n## Citations\n"
-            for ref in report.references:
-                md_content += f"- {ref}\n"
+            # Markdown Report Generator (canonical helper shared with UI & audit checks)
+            md_content = build_markdown_dossier(report)
 
             with col_exp1:
                 st.download_button(
